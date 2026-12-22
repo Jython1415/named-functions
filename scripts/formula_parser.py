@@ -111,6 +111,9 @@ class FormulaParser:
         expression = Forward()
         parenthesized_expr = Forward()
 
+        # Function names may contain dots between word characters (e.g., STDEV.S, PERCENTILE.INC)
+        function_name = Regex(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*")
+
         # Function call: FUNC(arg1, arg2, ...)
         # Support for empty arguments in function calls (e.g., IF(,,))
         from pyparsing import FollowedBy
@@ -127,7 +130,7 @@ class FormulaParser:
 
         # Create the function call and apply a parse action to fix spurious empty args
         function_call_raw = Group(
-            identifier("function")
+            function_name("function")
             + lparen.suppress()
             + Group(args_list)("args")
             + rparen.suppress()

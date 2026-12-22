@@ -9,6 +9,7 @@ A collection of named Excel/Google Sheets formulas using LET and LAMBDA function
 
 ### Quick Reference
 
+- **[AGGREGATE](#aggregate)** - Runs one of 19 aggregations (SUM, AVERAGE, MEDIAN, LARGE, PERCENTILE.INC, ...) over a range or array, optionally ignoring error values, hidden rows, and nested SUBTOTAL or AGGREGATE cells. Uses the same function numbers and option codes as Excel's AGGREGATE. Rows hidden by hand or by a filter both count as hidden.
 - **[BLANK](#blank)** - Returns a truly blank cell value. This is useful in LAMBDA functions and MAP operations where you want to return blank cells rather than empty strings or other values. Uses the omitted argument syntax in IF (IF(,,)) to generate a blank value.
 - **[BLANKTOEMPTY](#blanktoempty)** - Converts blank cells to empty strings. Accepts either a single value or a range. When given a range, automatically applies the conversion to all cells using MAP. Useful for ensuring consistent handling of empty values where blank cells need to be represented as empty strings ("").
 - **[BYROW_COMPLETE_ONLY](#byrow_complete_only)** - Applies a row operation only to complete rows (rows with no blank cells). Incomplete rows return a specified fallback value. Useful for processing data while gracefully handling missing values.
@@ -51,6 +52,158 @@ A collection of named Excel/Google Sheets formulas using LET and LAMBDA function
 - **[WRAP](#wrap)** - Wraps content with opening and closing delimiters. Useful for generating HTML/XML tags, brackets, or any paired delimiter pattern around text or cell values.
 
 ### Detailed Formulas
+
+<details>
+<summary><strong>AGGREGATE</strong></summary>
+
+### AGGREGATE
+
+**Description**
+
+```
+v1.0.0 Runs one of 19 aggregations (SUM, AVERAGE, MEDIAN, LARGE, PERCENTILE.INC, ...) over a range or array, optionally ignoring error values, hidden rows, and nested SUBTOTAL or AGGREGATE cells. Uses the same function numbers and option codes as Excel's AGGREGATE. Rows hidden by hand or by a filter both count as hidden.
+```
+
+**Parameters**
+
+```
+1. function_num
+2. options
+3. array
+4. k
+```
+
+**Formula**
+
+```
+=LET(
+  
+  option_code, N(options),
+  is_range, ISREF(array),
+  ignore_hidden, AND(is_range, ISODD(option_code)),
+  ignore_errors, MOD(option_code, 4) >= 2,
+  ignore_nested, AND(is_range, option_code < 4),
+
+  
+  is_nested, LAMBDA(cell,
+    REGEXMATCH(IFNA(FORMULATEXT(cell), ""), "(?i)\b(SUBTOTAL|AGGREGATE)\s*\(")
+  ),
+
+  
+  hidden_rows, IF(ignore_hidden,
+    BYROW(array, LAMBDA(row_cells,
+      IF(SUBTOTAL(103, row_cells) > 0,
+        FALSE,
+        NOT(AND(MAP(row_cells, LAMBDA(cell, OR(ISBLANK(cell), is_nested(cell))))))
+      )
+    )),
+    FALSE
+  ),
+  nested_cells, IF(ignore_nested, MAP(array, is_nested), FALSE),
+  error_cells, IF(ignore_errors, ARRAYFORMULA(ISERROR(array)), FALSE),
+
+  
+  kept_cells, ARRAYFORMULA(IF(hidden_rows + nested_cells + error_cells > 0, , array)),
+
+  
+  values, VSTACK(TOCOL(kept_cells), (IF(,,))),
+
+  IF(NOT(IFERROR(AND(function_num >= 1, function_num < 20, ISNUMBER(function_num)), FALSE)),
+    (XLOOKUP("function_num must be a number from 1 to 19", IF(FALSE, {1}), IF(FALSE, {1}))),
+    IF(NOT(AND(option_code >= 0, option_code < 8, OR(ISBLANK(options), ISNUMBER(options)))),
+      (XLOOKUP("options must be a number from 0 to 7", IF(FALSE, {1}), IF(FALSE, {1}))),
+      IF(AND(function_num >= 14, ISBLANK(k)),
+        (XLOOKUP("k is required when function_num is 14 to 19", IF(FALSE, {1}), IF(FALSE, {1}))),
+        CHOOSE(function_num,
+          AVERAGE(values),
+          COUNT(values),
+          COUNTA(values),
+          MAX(values),
+          MIN(values),
+          PRODUCT(values),
+          STDEV.S(values),
+          STDEV.P(values),
+          SUM(values),
+          VAR.S(values),
+          VAR.P(values),
+          MEDIAN(values),
+          MODE.SNGL(values),
+          LARGE(values, k),
+          SMALL(values, k),
+          PERCENTILE.INC(values, k),
+          QUARTILE.INC(values, k),
+          PERCENTILE.EXC(values, k),
+          QUARTILE.EXC(values, k)
+        )
+      )
+    )
+  )
+)
+```
+
+#### function_num
+
+**Description:**
+
+```
+Which aggregation to run: 1 AVERAGE, 2 COUNT, 3 COUNTA, 4 MAX, 5 MIN, 6 PRODUCT, 7 STDEV.S, 8 STDEV.P, 9 SUM, 10 VAR.S, 11 VAR.P, 12 MEDIAN, 13 MODE.SNGL, 14 LARGE, 15 SMALL, 16 PERCENTILE.INC, 17 QUARTILE.INC, 18 PERCENTILE.EXC, 19 QUARTILE.EXC
+```
+
+**Example:**
+
+```
+9
+```
+
+#### options
+
+**Description:**
+
+```
+What to ignore: 0 (or blank) nested SUBTOTAL/AGGREGATE cells, 1 hidden rows and nested, 2 errors and nested, 3 hidden rows, errors and nested, 4 nothing, 5 hidden rows, 6 errors, 7 hidden rows and errors
+```
+
+**Example:**
+
+```
+7
+```
+
+#### array
+
+**Description:**
+
+```
+The range or array to aggregate. Hidden rows and nested cells can only be ignored in a range reference such as A1:A10, not in a calculated array.
+```
+
+**Example:**
+
+```
+A1:A10
+```
+
+#### k
+
+**Description:**
+
+```
+The position, percentile or quartile for functions 14 to 19 (e.g., 2 for the second largest, 0.9 for the 90th percentile). Leave blank for functions 1 to 13.
+```
+
+**Example:**
+
+```
+BLANK()
+```
+
+**Notes**
+
+```
+Differences from Excel: (1) Named functions take a fixed number of arguments, so pass one range rather than several, and leave k blank with a trailing comma: AGGREGATE(9, 7, A1:A10, ). (2) As in Excel, only hidden rows are ignored (never hidden columns), and a calculated array such as A1:A10*2 has no rows to hide and no nested cells, so only its errors can be ignored. (3) A nested cell is any cell whose formula calls SUBTOTAL or AGGREGATE. The reverse does not hold: Google's own SUBTOTAL still counts AGGREGATE cells in its range. (4) With options 5 and 7, a row whose only non-blank cells are nested cells always counts as visible, because Google Sheets cannot report whether it is hidden. (5) An invalid function_num or options, or a missing k, returns #N/A with an explanatory message instead of #VALUE!.
+```
+
+</details>
 
 <details>
 <summary><strong>BLANK</strong></summary>
