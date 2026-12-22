@@ -196,6 +196,47 @@ class TestExistingFormulas:
                 pytest.fail(f"Circular dependencies found: {e}")
             raise
 
+    def test_aggregate_maps_function_numbers_to_excel_functions(self):
+        """Test that AGGREGATE's CHOOSE branches follow Excel's 1-19 numbering."""
+        import generate_readme
+        from formula_parser import FormulaParser
+
+        excel_order = [
+            "AVERAGE",
+            "COUNT",
+            "COUNTA",
+            "MAX",
+            "MIN",
+            "PRODUCT",
+            "STDEV.S",
+            "STDEV.P",
+            "SUM",
+            "VAR.S",
+            "VAR.P",
+            "MEDIAN",
+            "MODE.SNGL",
+            "LARGE",
+            "SMALL",
+            "PERCENTILE.INC",
+            "QUARTILE.INC",
+            "PERCENTILE.EXC",
+            "QUARTILE.EXC",
+        ]
+        formulas = generate_readme.load_and_validate_formulas(Path(__file__).parent.parent)
+        all_formulas = {f["name"]: f for f in formulas}
+        parser = FormulaParser()
+        expanded = generate_readme.expand_formula(
+            all_formulas["AGGREGATE"], all_formulas, parser, {}
+        )
+
+        ast = parser.parse(expanded)
+        (choose,) = parser.extract_function_calls(ast, {"CHOOSE"})
+        branches = [arg[0]["function"] for arg in choose["args"][1:]]
+        assert branches == excel_order
+
+        # Helpers from this library must be inlined so the README version can be pasted alone
+        assert not parser.extract_function_calls(ast, set(all_formulas))
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

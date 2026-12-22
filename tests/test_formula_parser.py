@@ -118,6 +118,36 @@ class TestBasicParsing:
         assert calls[0]["name"] == "MYFUNC"
 
 
+class TestDottedFunctionNames:
+    """Test function names containing dots (e.g., STDEV.S, PERCENTILE.INC)."""
+
+    def setup_method(self):
+        """Initialize parser before each test."""
+        self.parser = FormulaParser()
+
+    @pytest.mark.parametrize("name", ["STDEV.S", "MODE.SNGL", "PERCENTILE.INC", "F.DIST.RT"])
+    def test_dotted_function_name_is_one_function(self, name):
+        """Test that a dotted name is extracted whole, with its arguments."""
+        ast = self.parser.parse(f"{name}(A1:A10, 2)")
+        calls = self.parser.extract_function_calls(ast, {name})
+
+        assert [call["name"] for call in calls] == [name]
+        assert len(calls[0]["args"]) == 2
+
+    def test_named_function_inside_dotted_function(self):
+        """Test that calls nested in a dotted function are still found."""
+        ast = self.parser.parse("STDEV.S(DENSIFY(A1:A10))")
+        calls = self.parser.extract_function_calls(ast, {"DENSIFY"})
+
+        assert [call["name"] for call in calls] == ["DENSIFY"]
+
+    @pytest.mark.parametrize("formula", ["STDEV.(A1)", ".STDEV(A1)", "STDEV..S(A1)", "STDEV.S"])
+    def test_misplaced_dots_rejected(self, formula):
+        """Test that dots are only valid between the parts of a function name."""
+        with pytest.raises(ParseException):
+            self.parser.parse(formula)
+
+
 class TestLETAndLAMBDA:
     """Test parsing of LET and LAMBDA structures."""
 
