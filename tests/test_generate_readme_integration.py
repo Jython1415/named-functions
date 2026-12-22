@@ -201,10 +201,27 @@ class TestExistingFormulas:
         import generate_readme
         from formula_parser import FormulaParser
 
-        excel_order = (
-            "AVERAGE COUNT COUNTA MAX MIN PRODUCT STDEV.S STDEV.P SUM VAR.S VAR.P MEDIAN "
-            "MODE.SNGL LARGE SMALL PERCENTILE.INC QUARTILE.INC PERCENTILE.EXC QUARTILE.EXC"
-        ).split()
+        excel_order = [
+            "AVERAGE",
+            "COUNT",
+            "COUNTA",
+            "MAX",
+            "MIN",
+            "PRODUCT",
+            "STDEV.S",
+            "STDEV.P",
+            "SUM",
+            "VAR.S",
+            "VAR.P",
+            "MEDIAN",
+            "MODE.SNGL",
+            "LARGE",
+            "SMALL",
+            "PERCENTILE.INC",
+            "QUARTILE.INC",
+            "PERCENTILE.EXC",
+            "QUARTILE.EXC",
+        ]
         formulas = generate_readme.load_and_validate_formulas(Path(__file__).parent.parent)
         all_formulas = {f["name"]: f for f in formulas}
         parser = FormulaParser()
